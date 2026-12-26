@@ -10460,6 +10460,15 @@ pub trait ImplPreferenceRegistrar: Sized {
         name: Option<&CefString>,
         default_value: Option<&mut Value>,
     ) -> ::std::os::raw::c_int;
+    #[doc = "See [`_cef_preference_registrar_t::set_default_preference`] for more documentation."]
+    fn set_default_preference(
+        &self,
+        name: Option<&CefString>,
+        value: Option<&mut Value>,
+        error: Option<&mut CefString>,
+    ) -> ::std::os::raw::c_int;
+    #[doc = "See [`_cef_preference_registrar_t::get_default_preference`] for more documentation."]
+    fn default_preference(&self, name: Option<&CefString>) -> Option<Value>;
     fn init_methods<R: Rc>(object: &mut _cef_preference_registrar_t) {
         impl_cef_preference_registrar_t::init_methods::<Self, R>(object);
     }
@@ -10471,6 +10480,8 @@ mod impl_cef_preference_registrar_t {
         object: &mut _cef_preference_registrar_t,
     ) {
         object.add_preference = Some(add_preference::<I, R>);
+        object.set_default_preference = Some(set_default_preference::<I, R>);
+        object.get_default_preference = Some(get_default_preference::<I, R>);
     }
     extern "C" fn add_preference<I: ImplPreferenceRegistrar, R: Rc>(
         self_: *mut _cef_preference_registrar_t,
@@ -10489,6 +10500,53 @@ mod impl_cef_preference_registrar_t {
             .map(|arg| Value(unsafe { RefGuard::from_raw(arg) }));
         let arg_default_value = arg_default_value.as_mut();
         ImplPreferenceRegistrar::add_preference(&arg_self_.interface, arg_name, arg_default_value)
+    }
+    extern "C" fn set_default_preference<I: ImplPreferenceRegistrar, R: Rc>(
+        self_: *mut _cef_preference_registrar_t,
+        name: *const cef_string_t,
+        value: *mut _cef_value_t,
+        error: *mut cef_string_t,
+    ) -> ::std::os::raw::c_int {
+        let (arg_self_, arg_name, arg_value, arg_error) = (self_, name, value, error);
+        let arg_self_: &RcImpl<R, I> = RcImpl::get(arg_self_.cast());
+        let arg_name = if arg_name.is_null() {
+            None
+        } else {
+            Some(arg_name.into())
+        };
+        let arg_name = arg_name.as_ref();
+        let mut arg_value =
+            unsafe { arg_value.as_mut() }.map(|arg| Value(unsafe { RefGuard::from_raw(arg) }));
+        let arg_value = arg_value.as_mut();
+        let mut arg_error = if arg_error.is_null() {
+            None
+        } else {
+            Some(arg_error.into())
+        };
+        let arg_error = arg_error.as_mut();
+        ImplPreferenceRegistrar::set_default_preference(
+            &arg_self_.interface,
+            arg_name,
+            arg_value,
+            arg_error,
+        )
+    }
+    extern "C" fn get_default_preference<I: ImplPreferenceRegistrar, R: Rc>(
+        self_: *mut _cef_preference_registrar_t,
+        name: *const cef_string_t,
+    ) -> *mut _cef_value_t {
+        let (arg_self_, arg_name) = (self_, name);
+        let arg_self_: &RcImpl<R, I> = RcImpl::get(arg_self_.cast());
+        let arg_name = if arg_name.is_null() {
+            None
+        } else {
+            Some(arg_name.into())
+        };
+        let arg_name = arg_name.as_ref();
+        let result = ImplPreferenceRegistrar::default_preference(&arg_self_.interface, arg_name);
+        result
+            .map(|result| result.into())
+            .unwrap_or(std::ptr::null_mut())
     }
 }
 impl ImplPreferenceRegistrar for PreferenceRegistrar {
@@ -10515,6 +10573,58 @@ impl ImplPreferenceRegistrar for PreferenceRegistrar {
                         .unwrap_or(std::ptr::null_mut());
                     let result = f(arg_self_, arg_name, arg_default_value);
                     result.wrap_result()
+                })
+                .unwrap_or_default()
+        }
+    }
+    fn set_default_preference(
+        &self,
+        name: Option<&CefString>,
+        value: Option<&mut Value>,
+        error: Option<&mut CefString>,
+    ) -> ::std::os::raw::c_int {
+        unsafe {
+            self.0
+                .as_ref()
+                .and_then(|this| this.set_default_preference)
+                .map(|f| {
+                    let (arg_name, arg_value, arg_error) = (name, value, error);
+                    let arg_self_ = self.into_raw();
+                    let arg_name = arg_name
+                        .map(|arg| arg.into_raw())
+                        .unwrap_or(std::ptr::null());
+                    let arg_value = arg_value
+                        .map(|arg| {
+                            arg.add_ref();
+                            ImplValue::get_raw(arg)
+                        })
+                        .unwrap_or(std::ptr::null_mut());
+                    let arg_error = arg_error
+                        .map(|arg| arg.into_raw())
+                        .unwrap_or(std::ptr::null_mut());
+                    let result = f(arg_self_, arg_name, arg_value, arg_error);
+                    result.wrap_result()
+                })
+                .unwrap_or_default()
+        }
+    }
+    fn default_preference(&self, name: Option<&CefString>) -> Option<Value> {
+        unsafe {
+            self.0
+                .as_ref()
+                .and_then(|this| this.get_default_preference)
+                .map(|f| {
+                    let arg_name = name;
+                    let arg_self_ = self.into_raw();
+                    let arg_name = arg_name
+                        .map(|arg| arg.into_raw())
+                        .unwrap_or(std::ptr::null());
+                    let result = f(arg_self_, arg_name);
+                    if result.is_null() {
+                        None
+                    } else {
+                        Some(result.wrap_result())
+                    }
                 })
                 .unwrap_or_default()
         }
@@ -46171,20 +46281,16 @@ impl ContentSettingTypes {
     #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_JAVASCRIPT_OPTIMIZER`] for more documentation."]
     pub const JAVASCRIPT_OPTIMIZER: Self =
         Self(cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_JAVASCRIPT_OPTIMIZER);
-    #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_STORAGE_ACCESS_HEADER_ORIGIN_TRIAL`] for more documentation."]
-    pub const STORAGE_ACCESS_HEADER_ORIGIN_TRIAL: Self = Self(
-        cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_STORAGE_ACCESS_HEADER_ORIGIN_TRIAL,
-    );
+    #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_STORAGE_ACCESS_HEADER_ORIGIN_TRIAL_DEPRECATED`] for more documentation."]
+    pub const STORAGE_ACCESS_HEADER_ORIGIN_TRIAL_DEPRECATED : Self = Self (cef_content_setting_types_t :: CEF_CONTENT_SETTING_TYPE_STORAGE_ACCESS_HEADER_ORIGIN_TRIAL_DEPRECATED) ;
     #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_HAND_TRACKING`] for more documentation."]
     pub const HAND_TRACKING: Self =
         Self(cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_HAND_TRACKING);
     #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_WEB_APP_INSTALLATION`] for more documentation."]
     pub const WEB_APP_INSTALLATION: Self =
         Self(cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_WEB_APP_INSTALLATION);
-    #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_DIRECT_SOCKETS_PRIVATE_NETWORK_ACCESS`] for more documentation."]
-    pub const DIRECT_SOCKETS_PRIVATE_NETWORK_ACCESS: Self = Self(
-        cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_DIRECT_SOCKETS_PRIVATE_NETWORK_ACCESS,
-    );
+    #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_DIRECT_SOCKETS_PRIVATE_NETWORK_ACCESS_DEPRECATED`] for more documentation."]
+    pub const DIRECT_SOCKETS_PRIVATE_NETWORK_ACCESS_DEPRECATED : Self = Self (cef_content_setting_types_t :: CEF_CONTENT_SETTING_TYPE_DIRECT_SOCKETS_PRIVATE_NETWORK_ACCESS_DEPRECATED) ;
     #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_LEGACY_COOKIE_SCOPE`] for more documentation."]
     pub const LEGACY_COOKIE_SCOPE: Self =
         Self(cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_LEGACY_COOKIE_SCOPE);
@@ -46231,6 +46337,9 @@ impl ContentSettingTypes {
     #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_INLINE_CUE_MENU`] for more documentation."]
     pub const INLINE_CUE_MENU: Self =
         Self(cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_INLINE_CUE_MENU);
+    #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_SUSPICIOUS_SITE_WARNING_DATA`] for more documentation."]
+    pub const SUSPICIOUS_SITE_WARNING_DATA: Self =
+        Self(cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_SUSPICIOUS_SITE_WARNING_DATA);
     #[doc = "See [`cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_NUM_VALUES`] for more documentation."]
     pub const NUM_VALUES: Self =
         Self(cef_content_setting_types_t::CEF_CONTENT_SETTING_TYPE_NUM_VALUES);
@@ -47089,6 +47198,8 @@ impl Errorcode {
         Self(cef_errorcode_t::ERR_PROXY_DELEGATE_CANCELED_CONNECT_RESPONSE);
     #[doc = "See [`cef_errorcode_t::ERR_CONTROL_MSG_TOO_BIG`] for more documentation."]
     pub const CONTROL_MSG_TOO_BIG: Self = Self(cef_errorcode_t::ERR_CONTROL_MSG_TOO_BIG);
+    #[doc = "See [`cef_errorcode_t::ERR_MULTICAST_NOT_ALLOWED`] for more documentation."]
+    pub const MULTICAST_NOT_ALLOWED: Self = Self(cef_errorcode_t::ERR_MULTICAST_NOT_ALLOWED);
     #[doc = "See [`cef_errorcode_t::ERR_CERT_COMMON_NAME_INVALID`] for more documentation."]
     pub const CERT_COMMON_NAME_INVALID: Self = Self(cef_errorcode_t::ERR_CERT_COMMON_NAME_INVALID);
     #[doc = "See [`cef_errorcode_t::ERR_CERT_DATE_INVALID`] for more documentation."]
@@ -47596,6 +47707,12 @@ impl Resultcode {
     #[doc = "See [`cef_resultcode_t::CEF_RESULT_CODE_INVALID_ISOLATED_BROWSER_PROCESS`] for more documentation."]
     pub const INVALID_ISOLATED_BROWSER_PROCESS: Self =
         Self(cef_resultcode_t::CEF_RESULT_CODE_INVALID_ISOLATED_BROWSER_PROCESS);
+    #[doc = "See [`cef_resultcode_t::CEF_RESULT_CODE_NORMAL_EXIT_RELAUNCH_REQUESTED`] for more documentation."]
+    pub const NORMAL_EXIT_RELAUNCH_REQUESTED: Self =
+        Self(cef_resultcode_t::CEF_RESULT_CODE_NORMAL_EXIT_RELAUNCH_REQUESTED);
+    #[doc = "See [`cef_resultcode_t::CEF_RESULT_CODE_NORMAL_EXIT_RELAUNCH_BACKGROUND`] for more documentation."]
+    pub const NORMAL_EXIT_RELAUNCH_BACKGROUND: Self =
+        Self(cef_resultcode_t::CEF_RESULT_CODE_NORMAL_EXIT_RELAUNCH_BACKGROUND);
     #[doc = "See [`cef_resultcode_t::CEF_RESULT_CODE_CHROME_LAST`] for more documentation."]
     pub const CHROME_LAST: Self = Self(cef_resultcode_t::CEF_RESULT_CODE_CHROME_LAST);
     #[doc = "See [`cef_resultcode_t::CEF_RESULT_CODE_SANDBOX_FATAL_FIRST`] for more documentation."]
@@ -51319,6 +51436,15 @@ impl ChromePageActionIconType {
     #[doc = "See [`cef_chrome_page_action_icon_type_t::CEF_CPAIT_MULTISTEP_FILTER`] for more documentation."]
     pub const MULTISTEP_FILTER: Self =
         Self(cef_chrome_page_action_icon_type_t::CEF_CPAIT_MULTISTEP_FILTER);
+    #[doc = "See [`cef_chrome_page_action_icon_type_t::CEF_CPAIT_PAYMENTS_CHURNED_USERS`] for more documentation."]
+    pub const PAYMENTS_CHURNED_USERS: Self =
+        Self(cef_chrome_page_action_icon_type_t::CEF_CPAIT_PAYMENTS_CHURNED_USERS);
+    #[doc = "See [`cef_chrome_page_action_icon_type_t::CEF_CPAIT_FAKE_PAGE_ACTION_FOR_DEBUG`] for more documentation."]
+    pub const FAKE_PAGE_ACTION_FOR_DEBUG: Self =
+        Self(cef_chrome_page_action_icon_type_t::CEF_CPAIT_FAKE_PAGE_ACTION_FOR_DEBUG);
+    #[doc = "See [`cef_chrome_page_action_icon_type_t::CEF_CPAIT_WALLET_REMINDER_NOTICE`] for more documentation."]
+    pub const WALLET_REMINDER_NOTICE: Self =
+        Self(cef_chrome_page_action_icon_type_t::CEF_CPAIT_WALLET_REMINDER_NOTICE);
     #[doc = "See [`cef_chrome_page_action_icon_type_t::CEF_CPAIT_NUM_VALUES`] for more documentation."]
     pub const NUM_VALUES: Self = Self(cef_chrome_page_action_icon_type_t::CEF_CPAIT_NUM_VALUES);
 }
@@ -51683,6 +51809,9 @@ impl PermissionRequestTypes {
         Self(cef_permission_request_types_t::CEF_PERMISSION_TYPE_LOOPBACK_NETWORK);
     #[doc = "See [`cef_permission_request_types_t::CEF_PERMISSION_TYPE_SENSORS`] for more documentation."]
     pub const SENSORS: Self = Self(cef_permission_request_types_t::CEF_PERMISSION_TYPE_SENSORS);
+    #[doc = "See [`cef_permission_request_types_t::CEF_PERMISSION_TYPE_AMBIENT_LOGIN`] for more documentation."]
+    pub const AMBIENT_LOGIN: Self =
+        Self(cef_permission_request_types_t::CEF_PERMISSION_TYPE_AMBIENT_LOGIN);
 }
 impl PermissionRequestTypes {
     #[doc = "Get the raw integer representation."]
@@ -53809,15 +53938,66 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuExpandedForegroundPrimary`] for more documentation."]
     pub const COLOR_APP_MENU_EXPANDED_FOREGROUND_PRIMARY: Self =
         Self(cef_color_id_t::CEF_ColorAppMenuExpandedForegroundPrimary);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuChipBackground`] for more documentation."]
+    pub const COLOR_APP_MENU_CHIP_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuChipBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuChipBackgroundHovered`] for more documentation."]
+    pub const COLOR_APP_MENU_CHIP_BACKGROUND_HOVERED: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuChipBackgroundHovered);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuChipForeground`] for more documentation."]
+    pub const COLOR_APP_MENU_CHIP_FOREGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuChipForeground);
     #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuChipInkDropHover`] for more documentation."]
     pub const COLOR_APP_MENU_CHIP_INK_DROP_HOVER: Self =
         Self(cef_color_id_t::CEF_ColorAppMenuChipInkDropHover);
     #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuChipInkDropRipple`] for more documentation."]
     pub const COLOR_APP_MENU_CHIP_INK_DROP_RIPPLE: Self =
         Self(cef_color_id_t::CEF_ColorAppMenuChipInkDropRipple);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuYourChromeBackground`] for more documentation."]
+    pub const COLOR_APP_MENU_YOUR_CHROME_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuYourChromeBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuToolsAndActionsBackground`] for more documentation."]
+    pub const COLOR_APP_MENU_TOOLS_AND_ACTIONS_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuToolsAndActionsBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuBlockButtonBackground`] for more documentation."]
+    pub const COLOR_APP_MENU_BLOCK_BUTTON_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuBlockButtonBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuBlockButtonBackgroundHovered`] for more documentation."]
+    pub const COLOR_APP_MENU_BLOCK_BUTTON_BACKGROUND_HOVERED: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuBlockButtonBackgroundHovered);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuBlockButtonBorder`] for more documentation."]
+    pub const COLOR_APP_MENU_BLOCK_BUTTON_BORDER: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuBlockButtonBorder);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuBlockButtonForeground`] for more documentation."]
+    pub const COLOR_APP_MENU_BLOCK_BUTTON_FOREGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuBlockButtonForeground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuFooterButtonForeground`] for more documentation."]
+    pub const COLOR_APP_MENU_FOOTER_BUTTON_FOREGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuFooterButtonForeground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuFooterButtonForegroundHovered`] for more documentation."]
+    pub const COLOR_APP_MENU_FOOTER_BUTTON_FOREGROUND_HOVERED: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuFooterButtonForegroundHovered);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuFooterButtonBackgroundHovered`] for more documentation."]
+    pub const COLOR_APP_MENU_FOOTER_BUTTON_BACKGROUND_HOVERED: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuFooterButtonBackgroundHovered);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuZoomButtonBackground`] for more documentation."]
+    pub const COLOR_APP_MENU_ZOOM_BUTTON_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuZoomButtonBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuZoomButtonHover`] for more documentation."]
+    pub const COLOR_APP_MENU_ZOOM_BUTTON_HOVER: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuZoomButtonHover);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAppMenuZoomSeparator`] for more documentation."]
+    pub const COLOR_APP_MENU_ZOOM_SEPARATOR: Self =
+        Self(cef_color_id_t::CEF_ColorAppMenuZoomSeparator);
+    #[doc = "See [`cef_color_id_t::CEF_ColorActorUiHandoffButtonBackground`] for more documentation."]
+    pub const COLOR_ACTOR_UI_HANDOFF_BUTTON_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorActorUiHandoffButtonBackground);
     #[doc = "See [`cef_color_id_t::CEF_ColorActorUiHandoffButtonBorder`] for more documentation."]
     pub const COLOR_ACTOR_UI_HANDOFF_BUTTON_BORDER: Self =
         Self(cef_color_id_t::CEF_ColorActorUiHandoffButtonBorder);
+    #[doc = "See [`cef_color_id_t::CEF_ColorActorUiHandoffButtonForeground`] for more documentation."]
+    pub const COLOR_ACTOR_UI_HANDOFF_BUTTON_FOREGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorActorUiHandoffButtonForeground);
     #[doc = "See [`cef_color_id_t::CEF_ColorActorUiOverlayBorder`] for more documentation."]
     pub const COLOR_ACTOR_UI_OVERLAY_BORDER: Self =
         Self(cef_color_id_t::CEF_ColorActorUiOverlayBorder);
@@ -53891,12 +54071,41 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorAvatarFillForContrast`] for more documentation."]
     pub const COLOR_AVATAR_FILL_FOR_CONTRAST: Self =
         Self(cef_color_id_t::CEF_ColorAvatarFillForContrast);
-    #[doc = "See [`cef_color_id_t::CEF_ColorAiSubscriptionRingGradientStart`] for more documentation."]
-    pub const COLOR_AI_SUBSCRIPTION_RING_GRADIENT_START: Self =
-        Self(cef_color_id_t::CEF_ColorAiSubscriptionRingGradientStart);
-    #[doc = "See [`cef_color_id_t::CEF_ColorAiSubscriptionRingGradientEnd`] for more documentation."]
-    pub const COLOR_AI_SUBSCRIPTION_RING_GRADIENT_END: Self =
-        Self(cef_color_id_t::CEF_ColorAiSubscriptionRingGradientEnd);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarRingGradientStart`] for more documentation."]
+    pub const COLOR_AVATAR_RING_GRADIENT_START: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarRingGradientStart);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarRingGradientEnd`] for more documentation."]
+    pub const COLOR_AVATAR_RING_GRADIENT_END: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarRingGradientEnd);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeWaveBase0`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_WAVE_BASE0: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeWaveBase0);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeWaveBase1`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_WAVE_BASE1: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeWaveBase1);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeWaveBase2`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_WAVE_BASE2: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeWaveBase2);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeWaveBase3`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_WAVE_BASE3: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeWaveBase3);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeWaveOverlay0`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_WAVE_OVERLAY0: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeWaveOverlay0);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeWaveOverlay1`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_WAVE_OVERLAY1: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeWaveOverlay1);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeWaveOverlay2`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_WAVE_OVERLAY2: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeWaveOverlay2);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeWaveOverlay3`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_WAVE_OVERLAY3: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeWaveOverlay3);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeShadow`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_SHADOW: Self = Self(cef_color_id_t::CEF_ColorAvatarBadgeShadow);
+    #[doc = "See [`cef_color_id_t::CEF_ColorAvatarBadgeBackground`] for more documentation."]
+    pub const COLOR_AVATAR_BADGE_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorAvatarBadgeBackground);
     #[doc = "See [`cef_color_id_t::CEF_ColorBookmarkManagerItemBackgroundSelected`] for more documentation."]
     pub const COLOR_BOOKMARK_MANAGER_ITEM_BACKGROUND_SELECTED: Self =
         Self(cef_color_id_t::CEF_ColorBookmarkManagerItemBackgroundSelected);
@@ -54190,6 +54399,15 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorFeatureShowcaseStepperDot`] for more documentation."]
     pub const COLOR_FEATURE_SHOWCASE_STEPPER_DOT: Self =
         Self(cef_color_id_t::CEF_ColorFeatureShowcaseStepperDot);
+    #[doc = "See [`cef_color_id_t::CEF_ColorFeatureShowcaseThemePickerWrapperBackground`] for more documentation."]
+    pub const COLOR_FEATURE_SHOWCASE_THEME_PICKER_WRAPPER_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorFeatureShowcaseThemePickerWrapperBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorFeatureShowcaseThemePickerBackground`] for more documentation."]
+    pub const COLOR_FEATURE_SHOWCASE_THEME_PICKER_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorFeatureShowcaseThemePickerBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorFeatureShowcaseThemeColorBorder`] for more documentation."]
+    pub const COLOR_FEATURE_SHOWCASE_THEME_COLOR_BORDER: Self =
+        Self(cef_color_id_t::CEF_ColorFeatureShowcaseThemeColorBorder);
     #[doc = "See [`cef_color_id_t::CEF_ColorFeatureLensPromoBubbleBackground`] for more documentation."]
     pub const COLOR_FEATURE_LENS_PROMO_BUBBLE_BACKGROUND: Self =
         Self(cef_color_id_t::CEF_ColorFeatureLensPromoBubbleBackground);
@@ -54274,6 +54492,21 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorIntentPickerItemBackgroundSelected`] for more documentation."]
     pub const COLOR_INTENT_PICKER_ITEM_BACKGROUND_SELECTED: Self =
         Self(cef_color_id_t::CEF_ColorIntentPickerItemBackgroundSelected);
+    #[doc = "See [`cef_color_id_t::CEF_ColorIsolatedTabPageBackground`] for more documentation."]
+    pub const COLOR_ISOLATED_TAB_PAGE_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorIsolatedTabPageBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorIsolatedTabPageCardBackground`] for more documentation."]
+    pub const COLOR_ISOLATED_TAB_PAGE_CARD_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorIsolatedTabPageCardBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorIsolatedTabPageLink`] for more documentation."]
+    pub const COLOR_ISOLATED_TAB_PAGE_LINK: Self =
+        Self(cef_color_id_t::CEF_ColorIsolatedTabPageLink);
+    #[doc = "See [`cef_color_id_t::CEF_ColorIsolatedTabPageNoticeBorder`] for more documentation."]
+    pub const COLOR_ISOLATED_TAB_PAGE_NOTICE_BORDER: Self =
+        Self(cef_color_id_t::CEF_ColorIsolatedTabPageNoticeBorder);
+    #[doc = "See [`cef_color_id_t::CEF_ColorIsolatedTabPageNoticeIcon`] for more documentation."]
+    pub const COLOR_ISOLATED_TAB_PAGE_NOTICE_ICON: Self =
+        Self(cef_color_id_t::CEF_ColorIsolatedTabPageNoticeIcon);
     #[doc = "See [`cef_color_id_t::CEF_ColorGlicBackground`] for more documentation."]
     pub const COLOR_GLIC_BACKGROUND: Self = Self(cef_color_id_t::CEF_ColorGlicBackground);
     #[doc = "See [`cef_color_id_t::CEF_ColorGlicModalBackground`] for more documentation."]
@@ -54282,6 +54515,9 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorGlicModalForeground`] for more documentation."]
     pub const COLOR_GLIC_MODAL_FOREGROUND: Self =
         Self(cef_color_id_t::CEF_ColorGlicModalForeground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorGlicPlaceholderElem`] for more documentation."]
+    pub const COLOR_GLIC_PLACEHOLDER_ELEM: Self =
+        Self(cef_color_id_t::CEF_ColorGlicPlaceholderElem);
     #[doc = "See [`cef_color_id_t::CEF_ColorGlicActiveTabUnderlineGradient1`] for more documentation."]
     pub const COLOR_GLIC_ACTIVE_TAB_UNDERLINE_GRADIENT1: Self =
         Self(cef_color_id_t::CEF_ColorGlicActiveTabUnderlineGradient1);
@@ -54397,6 +54633,12 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorTabStripControlButtonInkDropRipple`] for more documentation."]
     pub const COLOR_TAB_STRIP_CONTROL_BUTTON_INK_DROP_RIPPLE: Self =
         Self(cef_color_id_t::CEF_ColorTabStripControlButtonInkDropRipple);
+    #[doc = "See [`cef_color_id_t::CEF_ColorTabStripScrollButtonBackground`] for more documentation."]
+    pub const COLOR_TAB_STRIP_SCROLL_BUTTON_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorTabStripScrollButtonBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorTabStripScrollButtonIcon`] for more documentation."]
+    pub const COLOR_TAB_STRIP_SCROLL_BUTTON_ICON: Self =
+        Self(cef_color_id_t::CEF_ColorTabStripScrollButtonIcon);
     #[doc = "See [`cef_color_id_t::CEF_ColorNewTabButtonCRForegroundFrameActive`] for more documentation."]
     pub const COLOR_NEW_TAB_BUTTON_CR_FOREGROUND_FRAME_ACTIVE: Self =
         Self(cef_color_id_t::CEF_ColorNewTabButtonCRForegroundFrameActive);
@@ -54430,6 +54672,9 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorNewTabPageAddShortcutForeground`] for more documentation."]
     pub const COLOR_NEW_TAB_PAGE_ADD_SHORTCUT_FOREGROUND: Self =
         Self(cef_color_id_t::CEF_ColorNewTabPageAddShortcutForeground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorNewTabPageAddShortcutBackgroundHovered`] for more documentation."]
+    pub const COLOR_NEW_TAB_PAGE_ADD_SHORTCUT_BACKGROUND_HOVERED: Self =
+        Self(cef_color_id_t::CEF_ColorNewTabPageAddShortcutBackgroundHovered);
     #[doc = "See [`cef_color_id_t::CEF_ColorNewTabPageAttributionForeground`] for more documentation."]
     pub const COLOR_NEW_TAB_PAGE_ATTRIBUTION_FOREGROUND: Self =
         Self(cef_color_id_t::CEF_ColorNewTabPageAttributionForeground);
@@ -54600,6 +54845,12 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorComposeboxVoiceButtonHoverBackground`] for more documentation."]
     pub const COLOR_COMPOSEBOX_VOICE_BUTTON_HOVER_BACKGROUND: Self =
         Self(cef_color_id_t::CEF_ColorComposeboxVoiceButtonHoverBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorComposeboxAimChipHoverBackground`] for more documentation."]
+    pub const COLOR_COMPOSEBOX_AIM_CHIP_HOVER_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorComposeboxAimChipHoverBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorComposeboxAimChipHoverText`] for more documentation."]
+    pub const COLOR_COMPOSEBOX_AIM_CHIP_HOVER_TEXT: Self =
+        Self(cef_color_id_t::CEF_ColorComposeboxAimChipHoverText);
     #[doc = "See [`cef_color_id_t::CEF_ColorNewTabPageCommonInputPlaceholder`] for more documentation."]
     pub const COLOR_NEW_TAB_PAGE_COMMON_INPUT_PLACEHOLDER: Self =
         Self(cef_color_id_t::CEF_ColorNewTabPageCommonInputPlaceholder);
@@ -55261,30 +55512,6 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorProfilesReauthDialogBorder`] for more documentation."]
     pub const COLOR_PROFILES_REAUTH_DIALOG_BORDER: Self =
         Self(cef_color_id_t::CEF_ColorProfilesReauthDialogBorder);
-    #[doc = "See [`cef_color_id_t::CEF_ColorProjectsPanelBackground`] for more documentation."]
-    pub const COLOR_PROJECTS_PANEL_BACKGROUND: Self =
-        Self(cef_color_id_t::CEF_ColorProjectsPanelBackground);
-    #[doc = "See [`cef_color_id_t::CEF_ColorProjectsPanelButtonDisabledIcon`] for more documentation."]
-    pub const COLOR_PROJECTS_PANEL_BUTTON_DISABLED_ICON: Self =
-        Self(cef_color_id_t::CEF_ColorProjectsPanelButtonDisabledIcon);
-    #[doc = "See [`cef_color_id_t::CEF_ColorProjectsPanelButtonHoverBackground`] for more documentation."]
-    pub const COLOR_PROJECTS_PANEL_BUTTON_HOVER_BACKGROUND: Self =
-        Self(cef_color_id_t::CEF_ColorProjectsPanelButtonHoverBackground);
-    #[doc = "See [`cef_color_id_t::CEF_ColorProjectsPanelButtonIcon`] for more documentation."]
-    pub const COLOR_PROJECTS_PANEL_BUTTON_ICON: Self =
-        Self(cef_color_id_t::CEF_ColorProjectsPanelButtonIcon);
-    #[doc = "See [`cef_color_id_t::CEF_ColorProjectsPanelListsSeparator`] for more documentation."]
-    pub const COLOR_PROJECTS_PANEL_LISTS_SEPARATOR: Self =
-        Self(cef_color_id_t::CEF_ColorProjectsPanelListsSeparator);
-    #[doc = "See [`cef_color_id_t::CEF_ColorProjectsPanelNoTabGroupsText`] for more documentation."]
-    pub const COLOR_PROJECTS_PANEL_NO_TAB_GROUPS_TEXT: Self =
-        Self(cef_color_id_t::CEF_ColorProjectsPanelNoTabGroupsText);
-    #[doc = "See [`cef_color_id_t::CEF_ColorProjectsPanelTabGroupsDragPlaceholder`] for more documentation."]
-    pub const COLOR_PROJECTS_PANEL_TAB_GROUPS_DRAG_PLACEHOLDER: Self =
-        Self(cef_color_id_t::CEF_ColorProjectsPanelTabGroupsDragPlaceholder);
-    #[doc = "See [`cef_color_id_t::CEF_ColorProjectsPanelTabGroupsDropIndicator`] for more documentation."]
-    pub const COLOR_PROJECTS_PANEL_TAB_GROUPS_DROP_INDICATOR: Self =
-        Self(cef_color_id_t::CEF_ColorProjectsPanelTabGroupsDropIndicator);
     #[doc = "See [`cef_color_id_t::CEF_ColorPwaBackground`] for more documentation."]
     pub const COLOR_PWA_BACKGROUND: Self = Self(cef_color_id_t::CEF_ColorPwaBackground);
     #[doc = "See [`cef_color_id_t::CEF_ColorPwaMenuButtonIcon`] for more documentation."]
@@ -55616,6 +55843,21 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorReadAnythingPreviousReadAloudHighlightLowContrastDark`] for more documentation."]
     pub const COLOR_READ_ANYTHING_PREVIOUS_READ_ALOUD_HIGHLIGHT_LOW_CONTRAST_DARK: Self =
         Self(cef_color_id_t::CEF_ColorReadAnythingPreviousReadAloudHighlightLowContrastDark);
+    #[doc = "See [`cef_color_id_t::CEF_ColorReadAnythingAiPlaybackBackground`] for more documentation."]
+    pub const COLOR_READ_ANYTHING_AI_PLAYBACK_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorReadAnythingAiPlaybackBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorReadAnythingAiPlaybackHoverBackground`] for more documentation."]
+    pub const COLOR_READ_ANYTHING_AI_PLAYBACK_HOVER_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorReadAnythingAiPlaybackHoverBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorReadAnythingAiPlaybackIcon`] for more documentation."]
+    pub const COLOR_READ_ANYTHING_AI_PLAYBACK_ICON: Self =
+        Self(cef_color_id_t::CEF_ColorReadAnythingAiPlaybackIcon);
+    #[doc = "See [`cef_color_id_t::CEF_ColorReadAnythingAiPlaybackActiveBackground`] for more documentation."]
+    pub const COLOR_READ_ANYTHING_AI_PLAYBACK_ACTIVE_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorReadAnythingAiPlaybackActiveBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorReadAnythingAiPlaybackActiveIcon`] for more documentation."]
+    pub const COLOR_READ_ANYTHING_AI_PLAYBACK_ACTIVE_ICON: Self =
+        Self(cef_color_id_t::CEF_ColorReadAnythingAiPlaybackActiveIcon);
     #[doc = "See [`cef_color_id_t::CEF_ColorReadAnythingAudioPlayerBackground`] for more documentation."]
     pub const COLOR_READ_ANYTHING_AUDIO_PLAYER_BACKGROUND: Self =
         Self(cef_color_id_t::CEF_ColorReadAnythingAudioPlayerBackground);
@@ -55957,6 +56199,26 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorSettingsInfoCardBackground`] for more documentation."]
     pub const COLOR_SETTINGS_INFO_CARD_BACKGROUND: Self =
         Self(cef_color_id_t::CEF_ColorSettingsInfoCardBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorSettingsNavMenuItemBackground`] for more documentation."]
+    pub const COLOR_SETTINGS_NAV_MENU_ITEM_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorSettingsNavMenuItemBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorSettingsNavMenuItemForeground`] for more documentation."]
+    pub const COLOR_SETTINGS_NAV_MENU_ITEM_FOREGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorSettingsNavMenuItemForeground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorSettingsNavMenuItemForegroundSelected`] for more documentation."]
+    pub const COLOR_SETTINGS_NAV_MENU_ITEM_FOREGROUND_SELECTED: Self =
+        Self(cef_color_id_t::CEF_ColorSettingsNavMenuItemForegroundSelected);
+    #[doc = "See [`cef_color_id_t::CEF_ColorSettingsNavMenuItemIcon`] for more documentation."]
+    pub const COLOR_SETTINGS_NAV_MENU_ITEM_ICON: Self =
+        Self(cef_color_id_t::CEF_ColorSettingsNavMenuItemIcon);
+    #[doc = "See [`cef_color_id_t::CEF_ColorSettingsWebuiPageBackground`] for more documentation."]
+    pub const COLOR_SETTINGS_WEBUI_PAGE_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorSettingsWebuiPageBackground);
+    #[doc = "See [`cef_color_id_t::CEF_ColorSettingsTitleText`] for more documentation."]
+    pub const COLOR_SETTINGS_TITLE_TEXT: Self = Self(cef_color_id_t::CEF_ColorSettingsTitleText);
+    #[doc = "See [`cef_color_id_t::CEF_ColorSettingsSectionBackground`] for more documentation."]
+    pub const COLOR_SETTINGS_SECTION_BACKGROUND: Self =
+        Self(cef_color_id_t::CEF_ColorSettingsSectionBackground);
     #[doc = "See [`cef_color_id_t::CEF_ColorShareThisTabAudioToggleBackground`] for more documentation."]
     pub const COLOR_SHARE_THIS_TAB_AUDIO_TOGGLE_BACKGROUND: Self =
         Self(cef_color_id_t::CEF_ColorShareThisTabAudioToggleBackground);
@@ -56697,6 +56959,9 @@ impl ColorId {
     #[doc = "See [`cef_color_id_t::CEF_ColorToolbarSeparatorDefault`] for more documentation."]
     pub const COLOR_TOOLBAR_SEPARATOR_DEFAULT: Self =
         Self(cef_color_id_t::CEF_ColorToolbarSeparatorDefault);
+    #[doc = "See [`cef_color_id_t::CEF_ColorToolbarSearchFieldTextColor`] for more documentation."]
+    pub const COLOR_TOOLBAR_SEARCH_FIELD_TEXT_COLOR: Self =
+        Self(cef_color_id_t::CEF_ColorToolbarSearchFieldTextColor);
     #[doc = "See [`cef_color_id_t::CEF_ColorToolbarText`] for more documentation."]
     pub const COLOR_TOOLBAR_TEXT: Self = Self(cef_color_id_t::CEF_ColorToolbarText);
     #[doc = "See [`cef_color_id_t::CEF_ColorToolbarTextDefault`] for more documentation."]
@@ -58828,32 +59093,6 @@ pub fn v8_stack_trace_get_current(frame_limit: ::std::os::raw::c_int) -> Option<
         } else {
             Some(result.wrap_result())
         }
-    }
-}
-
-/// See [`cef_register_extension`] for more documentation.
-pub fn register_extension(
-    extension_name: Option<&CefString>,
-    javascript_code: Option<&CefString>,
-    handler: Option<&mut V8Handler>,
-) -> ::std::os::raw::c_int {
-    unsafe {
-        let (arg_extension_name, arg_javascript_code, arg_handler) =
-            (extension_name, javascript_code, handler);
-        let arg_extension_name = arg_extension_name
-            .map(|arg| arg.into_raw())
-            .unwrap_or(std::ptr::null());
-        let arg_javascript_code = arg_javascript_code
-            .map(|arg| arg.into_raw())
-            .unwrap_or(std::ptr::null());
-        let arg_handler = arg_handler
-            .map(|arg| {
-                arg.add_ref();
-                ImplV8Handler::get_raw(arg)
-            })
-            .unwrap_or(std::ptr::null_mut());
-        let result = cef_register_extension(arg_extension_name, arg_javascript_code, arg_handler);
-        result.wrap_result()
     }
 }
 
